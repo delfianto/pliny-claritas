@@ -1,0 +1,36 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    # Run daily at 00:00 UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync fork with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: main
+        run: |
+          response=$(gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${{ github.repository }}/merge-upstream" \
+            -f branch="$BRANCH")
+          echo "$response"
+          merge_type=$(echo "$response" | jq -r '.merge_type // "unknown"')
+          message=$(echo "$response" | jq -r '.message // empty')
+          echo "Merge type: $merge_type"
+          if [ -n "$message" ]; then
+            echo "Result: $message"
+          fi
